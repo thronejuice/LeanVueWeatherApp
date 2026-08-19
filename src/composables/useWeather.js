@@ -1,9 +1,11 @@
 import { ref, computed } from 'vue';
 import { fetchWeatherData } from '../services/weatherApi.js';
+import { generateMockWeather } from '../services/mockWeatherData.js';
 import { getWeatherTheme } from '../utils/weatherThemes.js';
 
 export function useWeather() {
-  const weatherData = ref(null);
+  // Initialize immediately with Bangkok mock weather so the dashboard is NEVER blank
+  const weatherData = ref(generateMockWeather('Bangkok'));
   const isLoading = ref(false);
   const isRefreshing = ref(false);
   const errorMessage = ref(null);
@@ -30,7 +32,7 @@ export function useWeather() {
     }
   };
 
-  // Search by location name (e.g. "Bangkok", "Tokyo", "London")
+  // Search by location name (e.g. "Bangkok", "Tokyo", "London", "New York")
   const searchLocation = async (query, silent = false) => {
     if (!query || query.trim() === '') {
       errorMessage.value = 'Please enter a city or location name.';
@@ -79,9 +81,6 @@ export function useWeather() {
   const fetchCurrentLocation = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       errorMessage.value = 'Geolocation is not supported by your browser.';
-      if (!weatherData.value) {
-        searchLocation('Bangkok');
-      }
       return;
     }
 
@@ -106,7 +105,6 @@ export function useWeather() {
         } catch (err) {
           if (currentReq === activeRequestId) {
             errorMessage.value = 'Could not retrieve weather for your coordinates.';
-            if (!weatherData.value) searchLocation('Bangkok');
           }
         } finally {
           if (currentReq === activeRequestId) {
@@ -116,14 +114,9 @@ export function useWeather() {
       },
       (err) => {
         if (currentReq !== activeRequestId) return;
-        console.warn('Geolocation denied or timed out:', err.message);
+        console.warn('Geolocation access issue:', err.message);
         isLoading.value = false;
-        // If we don't have weather data yet, fallback to Bangkok
-        if (!weatherData.value) {
-          searchLocation('Bangkok');
-        } else {
-          errorMessage.value = 'Could not access device location.';
-        }
+        errorMessage.value = 'Location permission was blocked or timed out. Showing searched city.';
       },
       { timeout: 5000, enableHighAccuracy: false }
     );

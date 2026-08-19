@@ -19,6 +19,7 @@
       <!-- Search & Geolocation Bar -->
       <SearchBar
         :is-loading="isLoading"
+        :current-city="currentQuery"
         @search="searchLocation"
         @geolocation="fetchCurrentLocation"
       />
