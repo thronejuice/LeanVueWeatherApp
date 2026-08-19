@@ -74,6 +74,7 @@ const {
   isLoading,
   isRefreshing,
   errorMessage,
+  currentQuery,
   unit,
   themeClass,
   toggleUnit,
