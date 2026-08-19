@@ -19,10 +19,10 @@
     <div class="main-stats">
       <div class="temp-section">
         <div class="temp-display">
-          <span class="temp-number">{{ formattedTemp(weather.current.temp, unit) }}</span>
+          <span class="temp-number">{{ formatTemp(weather.current.temp, unit) }}</span>
         </div>
         <div class="feels-like">
-          Feels like <strong>{{ formattedTemp(weather.current.feelslike, unit) }}</strong>
+          Feels like <strong>{{ formatTemp(weather.current.feelslike, unit) }}</strong>
         </div>
       </div>
 

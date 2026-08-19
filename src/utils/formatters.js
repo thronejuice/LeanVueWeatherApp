@@ -17,6 +17,9 @@ export function formatTemp(celsius, unit = 'C') {
   return `${temp}°`;
 }
 
+// Alias for safety
+export const formattedTemp = formatTemp;
+
 /**
  * Time and Date formatting utilities
  */
