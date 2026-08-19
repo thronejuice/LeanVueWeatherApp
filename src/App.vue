@@ -29,11 +29,11 @@
         @dismiss="clearError"
       />
 
-      <!-- Loading Skeleton State -->
+      <!-- Loading Skeleton State (Only when no weather data at all) -->
       <LoadingSkeleton v-if="isLoading && !weatherData" />
 
       <!-- Main Weather Dashboard Content -->
-      <template v-else-if="weatherData">
+      <template v-if="weatherData">
         <!-- Hero Card -->
         <CurrentWeather
           :weather="weatherData"
@@ -83,11 +83,11 @@ const {
 } = useWeather();
 
 onMounted(() => {
-  // Automatically retrieve user's current location on load as default view
-  fetchCurrentLocation();
+  // Load initial Bangkok weather immediately for instantaneous render
+  searchLocation('Bangkok');
 });
 </script>
 
 <style scoped>
-/* App-level layout overrides if needed */
+/* Main responsive container layout */
 </style>

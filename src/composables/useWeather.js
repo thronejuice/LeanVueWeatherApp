@@ -8,6 +8,7 @@ export function useWeather() {
   const isRefreshing = ref(false);
   const errorMessage = ref(null);
   const currentQuery = ref('Bangkok');
+  let activeRequestId = 0;
   
   // Persist temperature unit in localStorage if available
   const savedUnit = typeof localStorage !== 'undefined' ? localStorage.getItem('weather_temp_unit') : null;
@@ -29,7 +30,7 @@ export function useWeather() {
     }
   };
 
-  // Search by location name (e.g. "Tokyo", "London", "Bangkok")
+  // Search by location name (e.g. "Bangkok", "Tokyo", "London")
   const searchLocation = async (query, silent = false) => {
     if (!query || query.trim() === '') {
       errorMessage.value = 'Please enter a city or location name.';
@@ -39,6 +40,7 @@ export function useWeather() {
     const trimmed = query.trim();
     currentQuery.value = trimmed;
     errorMessage.value = null;
+    const currentReq = ++activeRequestId;
 
     if (!silent) {
       isLoading.value = true;
@@ -48,15 +50,22 @@ export function useWeather() {
 
     try {
       const data = await fetchWeatherData(trimmed);
-      weatherData.value = data;
-      if (data.apiError) {
-        errorMessage.value = `Note: ${data.apiError} (Serving realistic demo data)`;
+      // Ensure only the latest request updates state
+      if (currentReq === activeRequestId) {
+        weatherData.value = data;
+        if (data.apiError) {
+          errorMessage.value = `Note: ${data.apiError} (Serving demo data)`;
+        }
       }
     } catch (err) {
-      errorMessage.value = err.message || 'Failed to fetch weather data.';
+      if (currentReq === activeRequestId) {
+        errorMessage.value = err.message || 'Failed to fetch weather data.';
+      }
     } finally {
-      isLoading.value = false;
-      isRefreshing.value = false;
+      if (currentReq === activeRequestId) {
+        isLoading.value = false;
+        isRefreshing.value = false;
+      }
     }
   };
 
@@ -69,38 +78,54 @@ export function useWeather() {
   // Browser Geolocation API detection
   const fetchCurrentLocation = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      errorMessage.value = 'Geolocation is not supported by your browser. Using default location.';
-      searchLocation('Bangkok');
+      errorMessage.value = 'Geolocation is not supported by your browser.';
+      if (!weatherData.value) {
+        searchLocation('Bangkok');
+      }
       return;
     }
 
     isLoading.value = true;
     errorMessage.value = null;
+    const currentReq = ++activeRequestId;
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {
+        if (currentReq !== activeRequestId) return;
         const { latitude, longitude } = position.coords;
         const coordQuery = `${latitude.toFixed(4)},${longitude.toFixed(4)}`;
         currentQuery.value = coordQuery;
         try {
           const data = await fetchWeatherData(coordQuery);
-          // If mock returned, give it a nice label
-          if (data.isMock) {
-            data.resolvedAddress = `Current Location (${latitude.toFixed(2)}°, ${longitude.toFixed(2)}°)`;
+          if (currentReq === activeRequestId) {
+            if (data.isMock) {
+              data.resolvedAddress = `Current Location (${latitude.toFixed(2)}°, ${longitude.toFixed(2)}°)`;
+            }
+            weatherData.value = data;
           }
-          weatherData.value = data;
         } catch (err) {
-          errorMessage.value = 'Could not retrieve weather for your current coordinates.';
+          if (currentReq === activeRequestId) {
+            errorMessage.value = 'Could not retrieve weather for your coordinates.';
+            if (!weatherData.value) searchLocation('Bangkok');
+          }
         } finally {
-          isLoading.value = false;
+          if (currentReq === activeRequestId) {
+            isLoading.value = false;
+          }
         }
       },
       (err) => {
-        console.warn('Geolocation denied or failed:', err.message);
-        errorMessage.value = 'Location access denied or unavailable. Showing Bangkok as default.';
-        searchLocation('Bangkok');
+        if (currentReq !== activeRequestId) return;
+        console.warn('Geolocation denied or timed out:', err.message);
+        isLoading.value = false;
+        // If we don't have weather data yet, fallback to Bangkok
+        if (!weatherData.value) {
+          searchLocation('Bangkok');
+        } else {
+          errorMessage.value = 'Could not access device location.';
+        }
       },
-      { timeout: 8000, enableHighAccuracy: true }
+      { timeout: 5000, enableHighAccuracy: false }
     );
   };
 
